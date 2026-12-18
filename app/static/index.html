@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>선박 및 거래현황 대시보드 | Ship Supply</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --navy: #0f2942;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    header .subtitle {
+      font-size: 0.85rem;
+      color: #94a3b8;
+    }
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--surface-alt); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      border-radius: 6px;
+    }
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+    .btn-danger:hover { background: #fee2e2; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .kpi-value {
+      margin-top: 6px;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .kpi-sub {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input[type="text"], input[type="search"], select {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.875rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: 2px solid rgba(2, 132, 199, 0.25);
+      border-color: var(--primary);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+    tbody tr:hover { background: #f8fafc; }
+    tbody tr.selected-row { background: #e0f2fe; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .status-draft { background: #f1f5f9; color: #475569; }
+    .status-submitted { background: #e0f2fe; color: #0369a1; }
+    .status-approved { background: #ede9fe; color: #6d28d9; }
+    .status-ordered { background: #fef3c7; color: #b45309; }
+    .status-received { background: #dcfce7; color: #15803d; }
+    .status-cancelled { background: #fee2e2; color: #b91c1c; }
+
+    .empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .filter-pill button {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-weight: 700;
+      padding: 0 2px;
+    }
+
+    dialog {
+      border: none;
+      border-radius: var(--radius);
+      padding: 0;
+      width: min(560px, 92vw);
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.2);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.5); }
+    .modal-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-head h3 { margin: 0; font-size: 1rem; }
+    .modal-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .form-field label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: var(--surface-alt);
+    }
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.82rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>선박 및 거래현황 대시보드</h1>
+      <div class="subtitle">Ship Supply Order Management · 등록 선박 및 발주 거래 현황</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="refreshBtn" type="button">새로고침</button>
+      <button class="btn btn-primary" id="openVesselModalBtn" type="button">+ 선박 등록</button>
+      <a class="btn" href="/docs" target="_blank" rel="noopener">API 문서</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">등록 선박</div>
+        <div class="kpi-value" id="kpiVessels">-</div>
+        <div class="kpi-sub">전체 등록 선박 수</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">전체 거래(발주)</div>
+        <div class="kpi-value" id="kpiOrders">-</div>
+        <div class="kpi-sub" id="kpiActiveOrders">진행 중: -</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">입고 완료</div>
+        <div class="kpi-value" id="kpiReceived">-</div>
+        <div class="kpi-sub">상태: received</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">거래 총액 (취소 제외)</div>
+        <div class="kpi-value" id="kpiTotalAmount">-</div>
+        <div class="kpi-sub" id="kpiCurrencyNote">통화별 합계</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">등록된 선박 현황</h2>
+        <div class="toolbar">
+          <input type="search" id="vesselSearch" placeholder="선박명 또는 IMO 검색..." />
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>선박명</th>
+              <th>IMO 번호</th>
+              <th>선적국</th>
+              <th class="num">거래 건수</th>
+              <th class="num">누적 거래액</th>
+              <th>등록일</th>
+              <th>조회</th>
+            </tr>
+          </thead>
+          <tbody id="vesselsBody">
+            <tr><td colspan="8" class="empty">데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h2 class="panel-title">거래 현황 (발주 내역)</h2>
+          <span class="filter-pill" id="vesselFilterPill" style="display:none;">
+            <span id="vesselFilterLabel"></span>
+            <button type="button" id="clearVesselFilterBtn" title="필터 해제">×</button>
+          </span>
+        </div>
+        <div class="toolbar">
+          <select id="statusFilter">
+            <option value="">전체 상태</option>
+            <option value="draft">작성중 (draft)</option>
+            <option value="submitted">요청됨 (submitted)</option>
+            <option value="approved">승인됨 (approved)</option>
+            <option value="ordered">발주됨 (ordered)</option>
+            <option value="received">입고완료 (received)</option>
+            <option value="cancelled">취소됨 (cancelled)</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>발주번호</th>
+              <th>선박</th>
+              <th>공급업체</th>
+              <th>상태</th>
+              <th class="num">품목 수</th>
+              <th class="num">총액</th>
+              <th>납기요청일</th>
+              <th>등록일</th>
+              <th>상태 변경 / 상세</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody">
+            <tr><td colspan="9" class="empty">데이터를 불러오는 중...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 선박 등록 모달 -->
+  <dialog id="vesselModal">
+    <form id="vesselForm">
+      <div class="modal-head">
+        <h3>새 선박 등록</h3>
+        <button type="button" class="btn btn-sm" id="closeVesselModalBtn">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="vesselName">선박명 *</label>
+          <input type="text" id="vesselName" required maxlength="120" placeholder="예: MV Pacific" />
+        </div>
+        <div class="form-field">
+          <label for="vesselImo">IMO 번호 (7자리)</label>
+          <input type="text" id="vesselImo" minlength="7" maxlength="7" placeholder="예: 9123456" />
+        </div>
+        <div class="form-field">
+          <label for="vesselFlag">선적국</label>
+          <input type="text" id="vesselFlag" maxlength="80" placeholder="예: KR" />
+        </div>
+        <div class="error-msg" id="vesselError"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="cancelVesselModalBtn">취소</button>
+        <button type="submit" class="btn btn-primary">등록</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 발주 상세 모달 -->
+  <dialog id="orderDetailModal">
+    <div class="modal-head">
+      <h3 id="detailTitle">발주 상세</h3>
+      <button type="button" class="btn btn-sm" id="closeDetailModalBtn">닫기</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="okDetailModalBtn">확인</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STATUS_LABELS = {
+      draft: "작성중",
+      submitted: "요청됨",
+      approved: "승인됨",
+      ordered: "발주됨",
+      received: "입고완료",
+      cancelled: "취소됨",
+    };
+
+    const NEXT_STATUS = {
+      draft: "submitted",
+      submitted: "approved",
+      approved: "ordered",
+      ordered: "received",
+    };
+
+    const state = {
+      vessels: [],
+      suppliers: [],
+      orders: [],
+      selectedVesselId: null,
+      vesselSearch: "",
+      statusFilter: "",
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatDate(iso) {
+      if (!iso) return "-";
+      return String(iso).slice(0, 10);
+    }
+
+    function formatAmount(amount, currency = "") {
+      const num = Number(amount || 0);
+      const formatted = num.toLocaleString("ko-KR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      });
+      return currency ? `${formatted} ${currency}` : formatted;
+    }
+
+    async function fetchJson(url, options) {
+      const res = await fetch(url, options);
+      if (!res.ok) {
+        let msg = `요청 실패 (${res.status})`;
+        try {
+          const err = await res.json();
+          if (err.detail) msg = err.detail;
+        } catch {}
+        throw new Error(msg);
+      }
+      return res.json();
+    }
+
+    async function loadDashboard() {
+      try {
+        const [vessels, suppliers, orders] = await Promise.all([
+          fetchJson("/api/v1/vessels?limit=500"),
+          fetchJson("/api/v1/suppliers?limit=500"),
+          fetchJson("/api/v1/orders?limit=500"),
+        ]);
+        state.vessels = vessels;
+        state.suppliers = suppliers;
+        state.orders = orders;
+        renderAll();
+      } catch (err) {
+        document.getElementById("vesselsBody").innerHTML =
+          `<tr><td colspan="8" class="empty">데이터 로드 오류: ${escapeHtml(err.message)}</td></tr>`;
+        document.getElementById("ordersBody").innerHTML =
+          `<tr><td colspan="9" class="empty">데이터 로드 오류: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderAll() {
+      renderKpis();
+      renderVessels();
+      renderOrders();
+    }
+
+    function renderKpis() {
+      const activeStatuses = new Set(["draft", "submitted", "approved", "ordered"]);
+      const activeCount = state.orders.filter((o) => activeStatuses.has(o.status)).length;
+      const receivedCount = state.orders.filter((o) => o.status === "received").length;
+
+      const byCurrency = {};
+      for (const order of state.orders) {
+        if (order.status === "cancelled") continue;
+        const cur = order.currency || "KRW";
+        byCurrency[cur] = (byCurrency[cur] || 0) + Number(order.total_amount || 0);
+      }
+      const currencyEntries = Object.entries(byCurrency);
+
+      document.getElementById("kpiVessels").textContent = state.vessels.length.toLocaleString("ko-KR");
+      document.getElementById("kpiOrders").textContent = state.orders.length.toLocaleString("ko-KR");
+      document.getElementById("kpiActiveOrders").textContent = `진행 중: ${activeCount}건`;
+      document.getElementById("kpiReceived").textContent = receivedCount.toLocaleString("ko-KR");
+
+      if (currencyEntries.length === 0) {
+        document.getElementById("kpiTotalAmount").textContent = "0";
+        document.getElementById("kpiCurrencyNote").textContent = "거래 내역 없음";
+      } else if (currencyEntries.length === 1) {
+        const [cur, sum] = currencyEntries[0];
+        document.getElementById("kpiTotalAmount").textContent = formatAmount(sum, cur);
+        document.getElementById("kpiCurrencyNote").textContent = `기준 통화: ${cur}`;
+      } else {
+        document.getElementById("kpiTotalAmount").textContent = currencyEntries
+          .map(([cur, sum]) => formatAmount(sum, cur))
+          .join(" / ");
+        document.getElementById("kpiCurrencyNote").textContent = "통화별 합산";
+      }
+    }
+
+    function renderVessels() {
+      const tbody = document.getElementById("vesselsBody");
+      const query = state.vesselSearch.trim().toLowerCase();
+
+      const statsByVessel = new Map();
+      for (const order of state.orders) {
+        const entry = statsByVessel.get(order.vessel_id) || { count: 0, totals: {} };
+        entry.count += 1;
+        if (order.status !== "cancelled") {
+          const cur = order.currency || "KRW";
+          entry.totals[cur] = (entry.totals[cur] || 0) + Number(order.total_amount || 0);
+        }
+        statsByVessel.set(order.vessel_id, entry);
+      }
+
+      const filtered = state.vessels.filter((v) => {
+        if (!query) return true;
+        return (
+          v.name.toLowerCase().includes(query) ||
+          (v.imo_number || "").toLowerCase().includes(query)
+        );
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">등록된 선박이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((v) => {
+          const st = statsByVessel.get(v.id) || { count: 0, totals: {} };
+          const totalStr =
+            Object.entries(st.totals)
+              .map(([cur, val]) => formatAmount(val, cur))
+              .join(", ") || "-";
+          const isSelected = state.selectedVesselId === v.id;
+          return `
+            <tr class="${isSelected ? "selected-row" : ""}">
+              <td>${v.id}</td>
+              <td><strong>${escapeHtml(v.name)}</strong></td>
+              <td>${escapeHtml(v.imo_number || "-")}</td>
+              <td>${escapeHtml(v.flag || "-")}</td>
+              <td class="num">${st.count}건</td>
+              <td class="num">${escapeHtml(totalStr)}</td>
+              <td>${formatDate(v.created_at)}</td>
+              <td>
+                <button class="btn btn-sm" type="button" onclick="selectVesselFilter(${v.id})">
+                  ${isSelected ? "선택됨" : "거래 보기"}
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    function renderOrders() {
+      const tbody = document.getElementById("ordersBody");
+      const vesselMap = new Map(state.vessels.map((v) => [v.id, v.name]));
+      const supplierMap = new Map(state.suppliers.map((s) => [s.id, s.name]));
+
+      const pill = document.getElementById("vesselFilterPill");
+      if (state.selectedVesselId !== null) {
+        pill.style.display = "inline-flex";
+        document.getElementById("vesselFilterLabel").textContent =
+          `선박: ${vesselMap.get(state.selectedVesselId) || "#" + state.selectedVesselId}`;
+      } else {
+        pill.style.display = "none";
+      }
+
+      const filtered = state.orders.filter((o) => {
+        if (state.selectedVesselId !== null && o.vessel_id !== state.selectedVesselId) return false;
+        if (state.statusFilter && o.status !== state.statusFilter) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">조건에 맞는 거래 내역이 없습니다.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((o) => {
+          const next = NEXT_STATUS[o.status];
+          const canCancel = o.status !== "received" && o.status !== "cancelled";
+          const vesselName = vesselMap.get(o.vessel_id) || `#${o.vessel_id}`;
+          const supplierName = supplierMap.get(o.supplier_id) || `#${o.supplier_id}`;
+          return `
+            <tr>
+              <td><strong>${escapeHtml(o.order_number)}</strong></td>
+              <td>${escapeHtml(vesselName)}</td>
+              <td>${escapeHtml(supplierName)}</td>
+              <td>
+                <span class="badge status-${escapeHtml(o.status)}">
+                  ${escapeHtml(STATUS_LABELS[o.status] || o.status)}
+                </span>
+              </td>
+              <td class="num">${(o.items || []).length}개</td>
+              <td class="num"><strong>${escapeHtml(formatAmount(o.total_amount, o.currency))}</strong></td>
+              <td>${formatDate(o.required_date)}</td>
+              <td>${formatDate(o.created_at)}</td>
+              <td>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn btn-sm" type="button" onclick="openOrderDetail(${o.id})">상세</button>
+                  ${next ? `<button class="btn btn-sm btn-primary" type="button" onclick="changeOrderStatus(${o.id}, '${next}')">${escapeHtml(STATUS_LABELS[next])}</button>` : ""}
+                  ${canCancel ? `<button class="btn btn-sm btn-danger" type="button" onclick="changeOrderStatus(${o.id}, 'cancelled')">취소</button>` : ""}
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    window.selectVesselFilter = function (vesselId) {
+      state.selectedVesselId = state.selectedVesselId === vesselId ? null : vesselId;
+      renderVessels();
+      renderOrders();
+    };
+
+    window.changeOrderStatus = async function (orderId, nextStatus) {
+      try {
+        await fetchJson(`/api/v1/orders/${orderId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: nextStatus }),
+        });
+        await loadDashboard();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    window.openOrderDetail = function (orderId) {
+      const order = state.orders.find((o) => o.id === orderId);
+      if (!order) return;
+      const vesselMap = new Map(state.vessels.map((v) => [v.id, v.name]));
+      const supplierMap = new Map(state.suppliers.map((s) => [s.id, s.name]));
+
+      document.getElementById("detailTitle").textContent = `발주 상세 · ${order.order_number}`;
+      const rows = (order.items || [])
+        .map(
+          (item) => `
+          <tr>
+            <td>${escapeHtml(item.item_code)}</td>
+            <td>${escapeHtml(item.item_name)}</td>
+            <td class="num">${escapeHtml(item.quantity)} ${escapeHtml(item.unit)}</td>
+            <td class="num">${escapeHtml(formatAmount(item.unit_price, order.currency))}</td>
+            <td class="num"><strong>${escapeHtml(formatAmount(item.line_total, order.currency))}</strong></td>
+          </tr>`
+        )
+        .join("");
+
+      document.getElementById("detailBody").innerHTML = `
+        <div style="font-size:0.875rem; display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div><strong>선박:</strong> ${escapeHtml(vesselMap.get(order.vessel_id) || `#${order.vessel_id}`)}</div>
+          <div><strong>공급업체:</strong> ${escapeHtml(supplierMap.get(order.supplier_id) || `#${order.supplier_id}`)}</div>
+          <div><strong>상태:</strong> ${escapeHtml(STATUS_LABELS[order.status] || order.status)}</div>
+          <div><strong>총액:</strong> ${escapeHtml(formatAmount(order.total_amount, order.currency))}</div>
+          <div style="grid-column:1/-1;"><strong>비고:</strong> ${escapeHtml(order.notes || "-")}</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>품목코드</th>
+                <th>품명</th>
+                <th class="num">수량</th>
+                <th class="num">단가</th>
+                <th class="num">합계</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+      document.getElementById("orderDetailModal").showModal();
+    };
+
+    document.getElementById("vesselSearch").addEventListener("input", (e) => {
+      state.vesselSearch = e.target.value;
+      renderVessels();
+    });
+
+    document.getElementById("statusFilter").addEventListener("change", (e) => {
+      state.statusFilter = e.target.value;
+      renderOrders();
+    });
+
+    document.getElementById("clearVesselFilterBtn").addEventListener("click", () => {
+      state.selectedVesselId = null;
+      renderVessels();
+      renderOrders();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadDashboard);
+
+    const vesselModal = document.getElementById("vesselModal");
+    const vesselError = document.getElementById("vesselError");
+    document.getElementById("openVesselModalBtn").addEventListener("click", () => {
+      vesselError.style.display = "none";
+      document.getElementById("vesselForm").reset();
+      vesselModal.showModal();
+    });
+    document.getElementById("closeVesselModalBtn").addEventListener("click", () => vesselModal.close());
+    document.getElementById("cancelVesselModalBtn").addEventListener("click", () => vesselModal.close());
+
+    document.getElementById("vesselForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      vesselError.style.display = "none";
+      const payload = {
+        name: document.getElementById("vesselName").value.trim(),
+        imo_number: document.getElementById("vesselImo").value.trim() || null,
+        flag: document.getElementById("vesselFlag").value.trim() || null,
+      };
+      try {
+        await fetchJson("/api/v1/vessels", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        vesselModal.close();
+        await loadDashboard();
+      } catch (err) {
+        vesselError.textContent = err.message;
+        vesselError.style.display = "block";
+      }
+    });
+
+    const detailModal = document.getElementById("orderDetailModal");
+    document.getElementById("closeDetailModalBtn").addEventListener("click", () => detailModal.close());
+    document.getElementById("okDetailModalBtn").addEventListener("click", () => detailModal.close());
+
+    loadDashboard();
+  </script>
+</body>
+</html>
